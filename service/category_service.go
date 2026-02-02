@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"perpustakaan-api/models"
 	"perpustakaan-api/repository"
 )
@@ -30,10 +31,19 @@ func (s *categoryService) GetCategoryByID(id int) (models.Category, error) {
 }
 
 func (s *categoryService) CreateCategory(category models.Category) error {
+	if category.Name == "" {
+		return errors.New("category name is required")
+	}
 	return s.repo.Create(category)
 }
 
 func (s *categoryService) UpdateCategory(category models.Category) error {
+	if category.Name == "" {
+		return errors.New("category name is required")
+	}
+	if category.ID == 0 {
+		return errors.New("category id is required")
+	}
 	return s.repo.Update(category)
 }
 

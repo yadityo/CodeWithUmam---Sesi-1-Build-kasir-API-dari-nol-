@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"perpustakaan-api/models"
 )
 
@@ -12,55 +13,52 @@ type CategoryRepository interface {
 	Delete(id int) error
 }
 
-// Implementasi sederhana menggunakan slice (bisa diganti DB)
 type categoryRepository struct {
-	categories []models.Category
-	lastID     int
+	db *sql.DB
 }
 
-func NewCategoryRepository() CategoryRepository {
-	return &categoryRepository{
-		categories: []models.Category{},
-		lastID:     0,
-	}
+func NewCategoryRepository(db *sql.DB) CategoryRepository {
+	return &categoryRepository{db: db}
 }
 
 func (r *categoryRepository) GetAll() ([]models.Category, error) {
-	return r.categories, nil
+	rows, err := r.db.Query("SELECT id, name FROM categories")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var categories []models.Category
+	for rows.Next() {
+		var c models.Category
+		if err := rows.Scan(&c.ID, &c.Name); err != nil {
+			return nil, err
+		}
+		categories = append(categories, c)
+	}
+	return categories, nil
 }
 
 func (r *categoryRepository) GetByID(id int) (models.Category, error) {
-	for _, c := range r.categories {
-		if c.ID == id {
-			return c, nil
-		}
+	var c models.Category
+	err := r.db.QueryRow("SELECT id, name FROM categories WHERE id = $1", id).Scan(&c.ID, &c.Name)
+	if err != nil {
+		return models.Category{}, err
 	}
-	return models.Category{}, nil // error handling bisa ditambah
+	return c, nil
 }
 
 func (r *categoryRepository) Create(category models.Category) error {
-	r.lastID++
-	category.ID = r.lastID
-	r.categories = append(r.categories, category)
-	return nil
+	_, err := r.db.Exec("INSERT INTO categories (name) VALUES ($1)", category.Name)
+	return err
 }
 
 func (r *categoryRepository) Update(category models.Category) error {
-	for i, c := range r.categories {
-		if c.ID == category.ID {
-			r.categories[i] = category
-			return nil
-		}
-	}
-	return nil // error handling bisa ditambah
+	_, err := r.db.Exec("UPDATE categories SET name = $1 WHERE id = $2", category.Name, category.ID)
+	return err
 }
 
 func (r *categoryRepository) Delete(id int) error {
-	for i, c := range r.categories {
-		if c.ID == id {
-			r.categories = append(r.categories[:i], r.categories[i+1:]...)
-			return nil
-		}
-	}
-	return nil // error handling bisa ditambah
+	_, err := r.db.Exec("DELETE FROM categories WHERE id = $1", id)
+	return err
 }

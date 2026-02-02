@@ -18,11 +18,11 @@ func main() {
 	InitConfig()
 
 	// Inisialisasi repository, service, handler
-	categoryRepo := repository.NewCategoryRepository()
+	categoryRepo := repository.NewCategoryRepository(DB)
 	categoryService := service.NewCategoryService(categoryRepo)
 	categoryHandler := handler.NewCategoryHandler(categoryService)
 
-	productRepo := repository.NewProductRepository()
+	productRepo := repository.NewProductRepository(DB)
 	productService := service.NewProductService(productRepo, categoryRepo)
 	productHandler := handler.NewProductHandler(productService)
 
