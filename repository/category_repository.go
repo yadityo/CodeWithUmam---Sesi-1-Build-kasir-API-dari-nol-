@@ -15,11 +15,13 @@ type CategoryRepository interface {
 // Implementasi sederhana menggunakan slice (bisa diganti DB)
 type categoryRepository struct {
 	categories []models.Category
+	lastID     int
 }
 
 func NewCategoryRepository() CategoryRepository {
 	return &categoryRepository{
 		categories: []models.Category{},
+		lastID:     0,
 	}
 }
 
@@ -37,6 +39,8 @@ func (r *categoryRepository) GetByID(id int) (models.Category, error) {
 }
 
 func (r *categoryRepository) Create(category models.Category) error {
+	r.lastID++
+	category.ID = r.lastID
 	r.categories = append(r.categories, category)
 	return nil
 }

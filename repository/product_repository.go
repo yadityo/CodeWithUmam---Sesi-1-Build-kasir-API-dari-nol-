@@ -15,11 +15,13 @@ type ProductRepository interface {
 
 type productRepository struct {
 	products []models.Product
+	lastID   int
 }
 
 func NewProductRepository() ProductRepository {
 	return &productRepository{
 		products: []models.Product{},
+		lastID:   0,
 	}
 }
 
@@ -37,6 +39,8 @@ func (r *productRepository) GetByID(id int) (models.Product, error) {
 }
 
 func (r *productRepository) Create(product models.Product) error {
+	r.lastID++
+	product.ID = r.lastID
 	r.products = append(r.products, product)
 	return nil
 }
