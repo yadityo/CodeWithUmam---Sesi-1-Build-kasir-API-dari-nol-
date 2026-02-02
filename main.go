@@ -1,107 +1,103 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"perpustakaan-api/handler"
+	"perpustakaan-api/repository"
+	"perpustakaan-api/service"
+
+	"github.com/spf13/viper"
 )
 
-type Category struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-}
-
-var categories = []Category{
-	{ID: 1, Name: "Novel", Description: "Buku cerita dan fiksi"},
-	{ID: 2, Name: "Teknologi", Description: "Buku programming dan IT"},
-	{ID: 3, Name: "Wirausaha", Description: "Buku ternak lele sukses"},
-}
-
-func sendJSON(w http.ResponseWriter, data any) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(data)
-}
-
-func categoriesHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == "GET" {
-		sendJSON(w, categories)
-		return
-	}
-
-	if r.Method == "POST" {
-		var newCategory Category
-		err := json.NewDecoder(r.Body).Decode(&newCategory)
-		if err != nil {
-			http.Error(w, "Request body tidak valid", http.StatusBadRequest)
-			return
-		}
-
-		newCategory.ID = len(categories) + 1
-		categories = append(categories, newCategory)
-
-		w.WriteHeader(http.StatusCreated)
-		sendJSON(w, newCategory)
-		return
-	}
-
-	http.Error(w, "Method tidak diizinkan", http.StatusMethodNotAllowed)
-}
-
-func categoryDetailHandler(w http.ResponseWriter, r *http.Request) {
-	idStr := strings.TrimPrefix(r.URL.Path, "/categories/")
-	id, err := strconv.Atoi(idStr)
-	if err != nil {
-		http.Error(w, "ID kategori tidak valid", http.StatusBadRequest)
-		return
-	}
-
-	for i, c := range categories {
-
-		if c.ID == id {
-
-			if r.Method == "GET" {
-				sendJSON(w, c)
-				return
-			}
-
-			if r.Method == "PUT" {
-				var updated Category
-				err := json.NewDecoder(r.Body).Decode(&updated)
-				if err != nil {
-					http.Error(w, "Invalid request body", http.StatusBadRequest)
-					return
-				}
-
-				updated.ID = id
-				categories[i] = updated
-				sendJSON(w, updated)
-				return
-			}
-
-			if r.Method == "DELETE" {
-				categories = append(categories[:i], categories[i+1:]...)
-				sendJSON(w, map[string]string{
-					"message": "Kategori berhasil dihapus",
-				})
-				return
-			}
-
-			http.Error(w, "Method tidak diizinkan", http.StatusMethodNotAllowed)
-			return
-		}
-	}
-
-	http.Error(w, "Kategori tidak ditemukan", http.StatusNotFound)
-}
-
 func main() {
+	// Inisialisasi config
+	InitConfig()
 
-	http.HandleFunc("/categories", categoriesHandler)
-	http.HandleFunc("/categories/", categoryDetailHandler)
+	// Inisialisasi repository, service, handler
+	categoryRepo := repository.NewCategoryRepository()
+	categoryService := service.NewCategoryService(categoryRepo)
+	categoryHandler := handler.NewCategoryHandler(categoryService)
 
-	fmt.Println("API Perpustakaan berjalan di http://localhost:8080")
-	http.ListenAndServe(":8080", nil)
+	productRepo := repository.NewProductRepository()
+	productService := service.NewProductService(productRepo, categoryRepo)
+	productHandler := handler.NewProductHandler(productService)
+
+	// Routing Categories
+	http.HandleFunc("/categories", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "GET":
+			categoryHandler.GetAll(w, r)
+		case "POST":
+			categoryHandler.Create(w, r)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	})
+
+	http.HandleFunc("/categories/", func(w http.ResponseWriter, r *http.Request) {
+		idStr := strings.TrimPrefix(r.URL.Path, "/categories/")
+		_, err := strconv.Atoi(idStr)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch r.Method {
+		case "GET":
+			r.URL.RawQuery = "id=" + idStr
+			categoryHandler.GetByID(w, r)
+		case "PUT":
+			r.URL.RawQuery = "id=" + idStr
+			categoryHandler.Update(w, r)
+		case "DELETE":
+			r.URL.RawQuery = "id=" + idStr
+			categoryHandler.Delete(w, r)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	})
+
+	// Routing Products
+	http.HandleFunc("/products", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "GET":
+			productHandler.GetAll(w, r)
+		case "POST":
+			productHandler.Create(w, r)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	})
+
+	http.HandleFunc("/products/", func(w http.ResponseWriter, r *http.Request) {
+		idStr := strings.TrimPrefix(r.URL.Path, "/products/")
+		_, err := strconv.Atoi(idStr)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch r.Method {
+		case "GET":
+			r.URL.RawQuery = "id=" + idStr
+			productHandler.GetByID(w, r)
+		case "PUT":
+			r.URL.RawQuery = "id=" + idStr
+			productHandler.Update(w, r)
+		case "DELETE":
+			r.URL.RawQuery = "id=" + idStr
+			productHandler.Delete(w, r)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	})
+
+	port := viper.GetString("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	fmt.Printf("API Perpustakaan berjalan di http://localhost:%s\n", port)
+	http.ListenAndServe(":"+port, nil)
 }
